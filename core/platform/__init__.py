@@ -9,6 +9,7 @@ from .netease import NetEaseMusic
 from .netease_api import NetEaseMusicAPI
 from .qqmusic import QQMusic
 from .soda import SodaMusic
+from .subsonic import SubsonicMusic
 from .txqq import TXQQMusic
 from .xunhuisi import XunhuisiMusic
 
@@ -25,5 +26,6 @@ __all__ = [
     "NekoMusic",
     "AppleMusic",
     "SodaMusic",
+    "SubsonicMusic",
     "XunhuisiMusic",
 ]
