@@ -860,6 +860,79 @@
                         "default": ""
                     }
                 }
+            },
+            "subsonic": {
+                "name": "Subsonic / OpenSubsonic",
+                "items": {
+                    "priority": {
+                        "description": "优先级",
+                        "hint": "数值越小越优先；未指定平台的“点歌”会按优先级依次回退。重复优先级会自动调整，音源配置按优先级排序。",
+                        "type": "int",
+                        "slider": {
+                            "min": 1,
+                            "max": 100,
+                            "step": 1
+                        },
+                        "default": 90
+                    },
+                    "enable": {
+                        "description": "启用此音源",
+                        "hint": "关闭后此音源不会参与命令匹配或搜索。",
+                        "type": "bool",
+                        "default": false
+                    },
+                    "trigger_words": {
+                        "description": "触发词",
+                        "hint": "输入该音源的点歌触发词，支持定义多个触发词。",
+                        "type": "list",
+                        "default": [
+                            "Subsonic点歌",
+                            "洛雪点歌"
+                        ]
+                    },
+                    "base_url": {
+                        "description": "服务根地址",
+                        "hint": "OpenSubsonic / Subsonic 服务端地址（如 Navidrome: http://127.0.0.1:4533，LXServer: http://127.0.0.1:9527/sub）。",
+                        "type": "string",
+                        "default": ""
+                    },
+                    "username": {
+                        "description": "用户名",
+                        "hint": "Subsonic 服务端登录用户名（建议为机器人创建只读/低权限账号）。",
+                        "type": "string",
+                        "default": ""
+                    },
+                    "password": {
+                        "description": "密码",
+                        "hint": "Subsonic 服务端登录密码（采用加盐 MD5 token 鉴权；公网服务建议优先使用 record_local / file_local 本地发送，避免直链暴露签名参数）。",
+                        "type": "string",
+                        "default": ""
+                    },
+                    "quality": {
+                        "description": "文件音质",
+                        "hint": "仅文件/语音下载模式使用；无损与 Hi-Res 不限制码率由服务端输出。",
+                        "type": "string",
+                        "options": [
+                            "standard",
+                            "hq",
+                            "sq",
+                            "hires"
+                        ],
+                        "labels": [
+                            "标准音质 (128k)",
+                            "高音质 (320k)",
+                            "无损音质",
+                            "Hi-Res"
+                        ],
+                        "default": "sq"
+                    },
+                    "proxy": {
+                        "description": "代理地址",
+                        "hint": "此地址仅用于该音源的网络请求；留空表示直连。",
+                        "type": "string",
+                        "default": ""
+                    }
+                }
             }
         }
     }

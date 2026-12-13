@@ -144,6 +144,8 @@ class MusicPlayerItem(ConfigNode):
     enc_sec_key: str | None
     enc_params: str | None
     quality: str | None
+    username: str | None
+    password: str | None
 
     @property
     def name(self) -> str:
@@ -165,6 +167,7 @@ class MusicPlayerConfig(ConfigNodeContainer):
     neko: MusicPlayerItem
     apple: MusicPlayerItem
     xunhuisi: MusicPlayerItem
+    subsonic: MusicPlayerItem
 
     def __init__(self, nodes: list[dict[str, Any]]):
         super().__init__(nodes, item_cls=MusicPlayerItem)
