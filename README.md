@@ -143,6 +143,7 @@ python -m pytest tests/live --live-sources -v -rs
 - 想第一时间得到反馈的可以来作者的插件反馈群（QQ群）：460973561（不点star不给进）
 - 本插件需要 AstrBot 4.29.4 或更新版本。支持框架按钮的消息平台可使用编号按钮选歌。
 - 发卡片需签名：如果想在 QQ 用音乐卡片听音乐。需前往 [apii.xianyuw.cn](https://apii.xianyuw.cn) ，注册账后，从用户中心复制 API 令牌填在插件的发歌配置里，填完即可让 bot 发音乐卡片（你也不想听语音条的全损音质吧~）
+- 个人微信发原生卡片：使用 [WeChat Native](https://github.com/neozhu/astrbot-plugin-wechat-native) 平台时，「原生卡片」会以微信音乐卡片发送。需要 agent-wechat-native v4.2.0 或更新版本，在 WeChat Native 插件中启用 `enable_music_cards`，并在「发歌配置 → 发送模式」中加入「原生卡片」（建议放在第一位，默认列表不含此项）。歌曲没有卡片类型时以自定义卡片发送；卡片发送结果未知时不会改用其他方式重发，以免重复。
  
 ## 🎉 致谢
 

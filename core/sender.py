@@ -20,6 +20,7 @@ from astrbot.core.message.components import (
     Button,
     File,
     Image,
+    Music,
     Plain,
     Record,
 )
@@ -603,6 +604,43 @@ class MusicSender:
         if not song.audio_url:
             logger.warning(f"Cannot send a music card without audio URL: {song.source}")
             return False
+        if event.get_platform_name() == "wechat_native":
+            # WeChat Native turns a Music component into a native music card.
+            try:
+                await event.send(
+                    MessageChain(
+                        chain=[
+                            Music(
+                                _type=card_type or "custom",
+                                url=song.page_url or song.audio_url,
+                                audio=song.audio_url,
+                                title=song.name or "",
+                                content=song.artists or "",
+                                image=song.cover_url or "",
+                            )
+                        ]
+                    )
+                )
+                return True
+            except ValueError as e:
+                # Rejected before anything was posted, e.g. cards disabled.
+                logger.warning(f"WeChat music card rejected: {e}")
+                return False
+            except Exception as e:
+                status = getattr(e, "status", None)
+                if getattr(e, "state", None) in ("failed", "cancelled") or (
+                    isinstance(status, int)
+                    and 400 <= status < 500
+                    and status not in (408, 429)
+                ):
+                    logger.warning(f"WeChat music card send failed: {e}")
+                    return False
+                # Native may already have delivered the card; another mode
+                # would send the song twice.
+                logger.warning(
+                    f"WeChat music card outcome unknown, not falling back: {e}"
+                )
+                return True
         music_data = {
             "type": card_type or "custom",
             "url": song.page_url or song.audio_url,
@@ -769,7 +807,7 @@ class MusicSender:
             case "text":
                 return True
             case "native_card":
-                return platform == "aiocqhttp"
+                return platform in ("aiocqhttp", "wechat_native")
             case "ark_card":
                 return platform == "aiocqhttp"
             case "record_link" | "record_local":
@@ -817,7 +855,11 @@ class MusicSender:
         target_modes = modes if modes is not None else self.cfg.send_config.send_modes
 
         for mode in target_modes:
-            if mode == "native_card" and not song.card_type:
+            if (
+                mode == "native_card"
+                and not song.card_type
+                and event.get_platform_name() != "wechat_native"
+            ):
                 logger.debug(
                     f"{player.platform.name} does not support card sending; skipping"
                 )
