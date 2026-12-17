@@ -59,6 +59,10 @@ def clean_comment_text(content: str) -> str:
     return re.sub(r"\[[^\]]*]", "", content).replace("\\n", "\n").strip()
 
 
+class MenuDeliveryUnknown(Exception):
+    """A menu send may have been delivered, so it must not be retried."""
+
+
 class MusicSender:
     # QQ rejects a proactive group message with this wording. botpy keeps only the
     # response message and drops the business code, so the wording is what matches;
@@ -376,11 +380,17 @@ class MusicSender:
         """Send a QQ Official group menu, falling back to a passive reply."""
         platform = getattr(event.bot, "platform", None)
         if platform is not None:
+            # The adapter caches inbound user messages in the same map, so a send
+            # that never reports its own ID would otherwise hand back the user's.
+            before = getattr(platform, "_session_last_message_id", {}).get(
+                event.session_id
+            )
             try:
                 await platform.send_by_session(event.session, chain)
-                return getattr(platform, "_session_last_message_id", {}).get(
+                sent = getattr(platform, "_session_last_message_id", {}).get(
                     event.session_id
                 )
+                return sent if sent != before else None
             except botpy.errors.ServerError as exc:
                 # botpy raises this only for a non-2xx response, so the send was
                 # definitely rejected. A timeout returns None instead of raising.
@@ -395,7 +405,15 @@ class MusicSender:
                 logger.info(
                     "Proactive group menu denied, using a passive reply: %s", exc
                 )
-        await event.send(chain)
+        try:
+            await event.send(chain)
+        except Exception as exc:
+            # AstrBot retried the passive reply as a proactive send before this
+            # surfaced, so the menu may already be in the chat. Raising signals
+            # the caller to stop trying further menu modes.
+            raise MenuDeliveryUnknown(
+                f"passive menu outcome unknown: {exc}"
+            ) from exc
         return self._sent_message_id(event.get_extra("qq_send_result"))
 
     async def send_selection(
@@ -616,6 +634,11 @@ class MusicSender:
                         message_id = await self._send_song_selection_text(
                             event, songs, player, selection_id
                         )
+                except MenuDeliveryUnknown as e:
+                    # The menu may already be in the chat; another mode would
+                    # post a second copy, so stop instead of falling through.
+                    logger.warning(f"Song selection mode '{mode}' outcome unknown: {e}")
+                    return None
                 except Exception as e:
                     logger.warning(f"Song selection mode '{mode}' failed: {e}")
                     continue
