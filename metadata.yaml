@@ -2,7 +2,7 @@ name: astrbot_plugin_music
 display_name: 聚合点歌
 desc: 高性能低耦合的点歌插件, 支持AI点歌、卡片播放、语音播放、热评、歌词、歌单、多音源、无需VIP
 help: 略
-version: v3.6.7
+version: v3.6.8
 astrbot_version: ">=4.29.4"
 author: 饰乐
 repo: https://github.com/Zhalstar/astrbot_plugin_music

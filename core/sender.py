@@ -59,6 +59,9 @@ def clean_comment_text(content: str) -> str:
 
 
 class MusicSender:
+    # QQ rejects a proactive group message with this business code and wording.
+    _QQ_PROACTIVE_DENIED_MARKERS = ("40034105", "主动消息")
+
     def __init__(
         self,
         config: PluginConfig,
@@ -355,6 +358,33 @@ class MusicSender:
             result = await event.bot.api.call_action("send_group_msg", **payloads)
         return result.get("message_id")
 
+    @classmethod
+    def _qq_proactive_denied(cls, exc: Exception) -> bool:
+        """Whether QQ definitely rejected a proactive group message."""
+        text = str(exc)
+        return any(marker in text for marker in cls._QQ_PROACTIVE_DENIED_MARKERS)
+
+    async def _send_qqofficial_menu(
+        self, event: QQOfficialMessageEvent, chain: MessageChain
+    ) -> str | int | None:
+        """Send a QQ Official group menu, falling back to a passive reply."""
+        platform = getattr(event.bot, "platform", None)
+        if platform is not None:
+            try:
+                await platform.send_by_session(event.session, chain)
+                return getattr(platform, "_session_last_message_id", {}).get(
+                    event.session_id
+                )
+            except Exception as exc:
+                # An unknown outcome must not be retried: the menu could post twice.
+                if not self._qq_proactive_denied(exc):
+                    raise
+                logger.info(
+                    "Proactive group menu denied, using a passive reply: %s", exc
+                )
+        await event.send(chain)
+        return self._sent_message_id(event.get_extra("qq_send_result"))
+
     async def send_selection(
         self, event: AstrMessageEvent, text: str, *, track: bool = True
     ) -> str | int | None:
@@ -373,17 +403,9 @@ class MusicSender:
             payloads = {"message": [{"type": "text", "data": {"text": text}}]}
             message_id = await self.send_msg(event, payloads)
         elif isinstance(event, QQOfficialMessageEvent):
-            platform = getattr(event.bot, "platform", None)
-            if platform is not None:
-                await platform.send_by_session(
-                    event.session,
-                    MessageChain(chain=[Plain(text=text)]),
-                )
-                message_id = getattr(platform, "_session_last_message_id", {}).get(
-                    event.session_id
-                )
-            else:
-                await event.send(event.plain_result(text))
+            message_id = await self._send_qqofficial_menu(
+                event, MessageChain(chain=[Plain(text=text)])
+            )
         else:
             await event.send(event.plain_result(text))
 
@@ -450,13 +472,7 @@ class MusicSender:
     ) -> str | int | None:
         """Send a portable button chain and return the message ID it produces."""
         if isinstance(event, QQOfficialMessageEvent):
-            platform = getattr(event.bot, "platform", None)
-            if platform is not None:
-                # The QQ adapter records the message ID here for menu recall.
-                await platform.send_by_session(event.session, chain)
-                return getattr(platform, "_session_last_message_id", {}).get(
-                    event.session_id
-                )
+            return await self._send_qqofficial_menu(event, chain)
         await event.send(chain)
         return self._sent_message_id(event.get_extra("qq_send_result"))
 
@@ -514,18 +530,9 @@ class MusicSender:
             }
             message_id = await self.send_msg(event, payloads)
         elif isinstance(event, QQOfficialMessageEvent):
-            platform = getattr(event.bot, "platform", None)
-            if platform is not None:
-                await platform.send_by_session(
-                    event.session,
-                    MessageChain(chain=[Image.fromBytes(image_bytes)]),
-                )
-                message_id = getattr(platform, "_session_last_message_id", {}).get(
-                    event.session_id
-                )
-            else:
-                await event.send(MessageChain(chain=[Image.fromBytes(image_bytes)]))
-                message_id = None
+            message_id = await self._send_qqofficial_menu(
+                event, MessageChain(chain=[Image.fromBytes(image_bytes)])
+            )
         else:
             await event.send(MessageChain(chain=[Image.fromBytes(image_bytes)]))
             message_id = None
