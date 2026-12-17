@@ -368,7 +368,10 @@ class MusicSender:
         return any(marker in text for marker in cls._QQ_PROACTIVE_DENIED_MARKERS)
 
     async def _send_qqofficial_menu(
-        self, event: QQOfficialMessageEvent, chain: MessageChain
+        self,
+        event: QQOfficialMessageEvent,
+        chain: MessageChain,
+        selection_id: str | None = None,
     ) -> str | int | None:
         """Send a QQ Official group menu, falling back to a passive reply."""
         platform = getattr(event.bot, "platform", None)
@@ -383,6 +386,12 @@ class MusicSender:
                 # definitely rejected. A timeout returns None instead of raising.
                 if not self._qq_proactive_denied(exc):
                     raise
+                if selection_id is not None and not self.is_current_selection(
+                    event, selection_id
+                ):
+                    # A newer request replaced this menu while the send was
+                    # pending; posting it now would show a stale candidate list.
+                    return None
                 logger.info(
                     "Proactive group menu denied, using a passive reply: %s", exc
                 )
@@ -390,7 +399,12 @@ class MusicSender:
         return self._sent_message_id(event.get_extra("qq_send_result"))
 
     async def send_selection(
-        self, event: AstrMessageEvent, text: str, *, track: bool = True
+        self,
+        event: AstrMessageEvent,
+        text: str,
+        *,
+        track: bool = True,
+        selection_id: str | None = None,
     ) -> str | int | None:
         """Send and track a text selection message for later recall.
 
@@ -398,6 +412,7 @@ class MusicSender:
             event: Message event receiving the selection.
             text: Complete selection prompt and candidate list.
             track: Store the ID for callers that manage their own selection.
+            selection_id: The request this menu belongs to, when known.
 
         Returns:
             The message ID when the platform provides it.
@@ -408,7 +423,9 @@ class MusicSender:
             message_id = await self.send_msg(event, payloads)
         elif isinstance(event, QQOfficialMessageEvent):
             message_id = await self._send_qqofficial_menu(
-                event, MessageChain(chain=[Plain(text=text)])
+                event,
+                MessageChain(chain=[Plain(text=text)]),
+                selection_id,
             )
         else:
             await event.send(event.plain_result(text))
@@ -422,12 +439,15 @@ class MusicSender:
         event: AstrMessageEvent,
         songs: list[Song],
         player: BaseMusicPlayer,
+        selection_id: str | None = None,
     ) -> str | int | None:
         lins = [f"【{player.platform.display_name}】"]
         for index, song in enumerate(songs):
             lins.append(f"{index + 1}. {song.name} - {song.artists or ''}")
         msg = "\n".join(lins)
-        return await self.send_selection(event, msg, track=False)
+        return await self.send_selection(
+            event, msg, track=False, selection_id=selection_id
+        )
 
     async def _send_selection_button_row(
         self,
@@ -468,15 +488,20 @@ class MusicSender:
             for start in range(0, len(buttons), 5)
         ]
         return await self._send_portable_selection(
-            event, MessageChain(chain=[Plain(text="\n".join(lines)), *rows])
+            event,
+            MessageChain(chain=[Plain(text="\n".join(lines)), *rows]),
+            selection_id,
         )
 
     async def _send_portable_selection(
-        self, event: AstrMessageEvent, chain: MessageChain
+        self,
+        event: AstrMessageEvent,
+        chain: MessageChain,
+        selection_id: str | None = None,
     ) -> str | int | None:
         """Send a portable button chain and return the message ID it produces."""
         if isinstance(event, QQOfficialMessageEvent):
-            return await self._send_qqofficial_menu(event, chain)
+            return await self._send_qqofficial_menu(event, chain, selection_id)
         await event.send(chain)
         return self._sent_message_id(event.get_extra("qq_send_result"))
 
@@ -496,6 +521,7 @@ class MusicSender:
         event: AstrMessageEvent,
         songs: list[Song],
         player: BaseMusicPlayer | None = None,
+        selection_id: str | None = None,
     ) -> str | int | None:
         async def fetch_missing_cover(source: BaseMusicPlayer, song: Song) -> Song:
             if song.cover_url:
@@ -535,7 +561,9 @@ class MusicSender:
             message_id = await self.send_msg(event, payloads)
         elif isinstance(event, QQOfficialMessageEvent):
             message_id = await self._send_qqofficial_menu(
-                event, MessageChain(chain=[Image.fromBytes(image_bytes)])
+                event,
+                MessageChain(chain=[Image.fromBytes(image_bytes)]),
+                selection_id,
             )
         else:
             await event.send(MessageChain(chain=[Image.fromBytes(image_bytes)]))
@@ -582,11 +610,11 @@ class MusicSender:
                         )
                     elif mode == "image":
                         message_id = await self._send_song_selection_image(
-                            event, songs, player
+                            event, songs, player, selection_id
                         )
                     else:
                         message_id = await self._send_song_selection_text(
-                            event, songs, player
+                            event, songs, player, selection_id
                         )
                 except Exception as e:
                     logger.warning(f"Song selection mode '{mode}' failed: {e}")

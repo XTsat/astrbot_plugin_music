@@ -238,7 +238,11 @@ class MusicApi:
         )
 
     async def send_selection(self, event: AstrMessageEvent, text: str) -> None:
-        """Send a selection message that is recalled after successful audio send.
+        """Send a selection message to be recalled after a successful audio send.
+
+        The recall needs a message ID from the platform. When the platform does
+        not provide one, for example a QQ Official group where the menu fell back
+        to a passive reply, the menu stays in the chat instead.
 
         Args:
             event: Message event receiving the selection.
