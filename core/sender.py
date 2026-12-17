@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import botpy.message
+import botpy.errors
 from botpy.http import Route
 from PIL import Image as PILImage
 
@@ -59,7 +60,9 @@ def clean_comment_text(content: str) -> str:
 
 
 class MusicSender:
-    # QQ rejects a proactive group message with this business code and wording.
+    # QQ rejects a proactive group message with this wording. botpy keeps only the
+    # response message and drops the business code, so the wording is what matches;
+    # the code is kept in case a future botpy surfaces it.
     _QQ_PROACTIVE_DENIED_MARKERS = ("40034105", "主动消息")
 
     def __init__(
@@ -375,8 +378,9 @@ class MusicSender:
                 return getattr(platform, "_session_last_message_id", {}).get(
                     event.session_id
                 )
-            except Exception as exc:
-                # An unknown outcome must not be retried: the menu could post twice.
+            except botpy.errors.ServerError as exc:
+                # botpy raises this only for a non-2xx response, so the send was
+                # definitely rejected. A timeout returns None instead of raising.
                 if not self._qq_proactive_denied(exc):
                     raise
                 logger.info(
